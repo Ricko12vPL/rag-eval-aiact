@@ -61,3 +61,9 @@ def test_table_lists_every_variant_and_the_selection():
 def test_only_the_dev_split_is_accepted_on_the_command_line():
     with pytest.raises(SystemExit):
         e.main(["retrieval", "--split", "test"])
+
+
+def test_self_query_drops_the_list_label():
+    assert e.self_query("3. Member States shall ensure that", words=3) == "Member States shall"
+    assert e.self_query("(12) 'intended purpose' means", words=2) == "'intended purpose'"
+    assert e.self_query("This Regulation applies", words=2) == "This Regulation"

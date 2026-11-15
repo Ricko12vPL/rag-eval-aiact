@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -39,6 +40,7 @@ STORED_RANKS = 20
 RESULTS_DIR = ROOT / "results"
 CACHE_DIR = ROOT / "cache"
 Searcher = Callable[[str], list[int]]
+LEADING_LABEL = re.compile(r"^\s*(\([0-9a-z]+\)|\d+(\.\d+)*\.)\s*")
 
 
 # --- building the variants -------------------------------------------------
@@ -228,7 +230,7 @@ def sanity(sample: int = 30) -> dict:
     search = searchers([u.text for u in units], "units", loaded, VARIANTS)
     report: dict = {"self_retrieval_top1": {}, "examples": {}}
     for variant, fn in search.items():
-        hits = sum(fn(u.text.split(". ")[0][:300])[:1] == [ids.index(u.id)] for u in picked)
+        hits = sum(fn(self_query(u.text))[:1] == [ids.index(u.id)] for u in picked)
         report["self_retrieval_top1"][variant] = f"{hits}/{sample}"
     for example in load_questions_examples():
         ranks = {}
@@ -237,6 +239,11 @@ def sanity(sample: int = 30) -> dict:
             ranks[variant] = [ranked.index(g) + 1 if g in ranked else None for g in example.gold_units]
         report["examples"][example.id] = ranks
     return report
+
+
+def self_query(text: str, words: int = 30) -> str:
+    """The first words of a unit after its list label ("3.", "(12)"), used as a self-retrieval query."""
+    return " ".join(LEADING_LABEL.sub("", text).split()[:words])
 
 
 def load_questions_examples() -> list[Question]:
