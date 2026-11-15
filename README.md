@@ -37,7 +37,7 @@ make test    # unit tests
   | Recital | `rct-27` |
   | Annex point | `anx-III-1`, `anx-VIII-A-3` |
 
-  Tests check the counts (113 articles, 180 recitals, 13 annexes), ID uniqueness, and that every character of source text lands in exactly one unit.
+  Tests check the counts (113 articles, 180 recitals, 13 annexes), ID uniqueness, and that the alphanumeric characters of each article, recital and annex body add up exactly across its units, so no text is dropped or duplicated. Footnotes and titles are excluded from this count.
 - **Questions.** Questions are hand-written from the official text, in the author's own words. A held-out test split is sealed by hash.
 - **Retrieval, generation and metrics.** See [PROTOCOL.md](PROTOCOL.md).
 
