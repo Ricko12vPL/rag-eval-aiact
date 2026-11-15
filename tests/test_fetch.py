@@ -49,3 +49,17 @@ def test_download_errors_are_reported(tmp_path, monkeypatch):
 
 def test_committed_source_matches_the_pin():
     assert fetch.sha256_of(fetch.RAW_PATH) == fetch.SOURCE_SHA256
+
+
+def test_corrupt_download_does_not_stay_in_place(tmp_path, monkeypatch):
+    path = tmp_path / "raw" / "source.xhtml"
+
+    def fake_download(url, dest):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"truncated")
+
+    monkeypatch.setattr(fetch, "download", fake_download)
+    with pytest.raises(RuntimeError, match="SHA-256 mismatch"):
+        fetch.ensure_source(path, url="https://example.invalid/doc", expected=_sha(b"pinned"))
+    assert not path.exists()
+    assert list(path.parent.iterdir()) == []

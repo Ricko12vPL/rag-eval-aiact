@@ -10,7 +10,10 @@ from collections import Counter
 import pytest
 from lxml import etree
 
-from rag_eval_aiact.config import RAW_PATH, UNITS_PATH
+import hashlib
+
+from rag_eval_aiact import parse
+from rag_eval_aiact.config import RAW_PATH, UNITS_PATH, UNITS_SHA256
 from rag_eval_aiact.parse import load_units, parse_file, units_to_jsonl
 
 XHTML = "{http://www.w3.org/1999/xhtml}"
@@ -138,6 +141,45 @@ def test_footnote_markers_and_bodies_are_removed(by_id):
     assert all("OJ C 517" not in u.text for u in by_id.values())
 
 
+def test_superscript_exponent_is_kept(by_id):
+    # Art. 51(2): the systemic-risk threshold is 10^25 FLOPs, not 1025.
+    assert "greater than 10^25." in by_id["art-51-2"].text
+
+
+def test_refs_are_unique(units):
+    counts = Counter(u.ref for u in units)
+    assert [r for r, n in counts.items() if n > 1] == []
+
+
+def _expected_label(unit) -> str | None:
+    tail = unit.id.rsplit("-", 1)[-1]
+    if unit.kind == "article_paragraph":
+        return f"{tail}."
+    if unit.kind in {"article_point", "recital"}:
+        return f"({tail})"
+    if unit.kind == "annex_point":
+        return f"{tail}." if tail.isdigit() else f"({tail})"
+    return None
+
+
+def test_unit_text_starts_with_the_label_its_id_implies(units):
+    wrong = [u.id for u in units if (label := _expected_label(u)) and not u.text.startswith(label + " ")]
+    assert wrong == []
+
+
+def test_annex_key_reopened_twice_is_an_error():
+    xml = (
+        '<div xmlns="http://www.w3.org/1999/xhtml" class="eli-container" id="anx_IX">'
+        '<p class="oj-doc-ti">ANNEX IX</p><p class="oj-doc-ti">Title</p>'
+        '<div class="oj-enumeration-spacing"><p>1. First.</p></div>'
+        '<div class="oj-enumeration-spacing"><p>2. Second.</p></div>'
+        '<div class="oj-enumeration-spacing"><p>1. First again.</p></div>'
+        "</div>"
+    )
+    with pytest.raises(ValueError, match="reopened"):
+        parse._annex(etree.fromstring(xml), "IX")
+
+
 # --- coverage --------------------------------------------------------------
 
 
@@ -186,6 +228,45 @@ def test_every_character_lands_in_exactly_one_unit(units, source_root):
     mismatches = {k: (expected[k], actual[k]) for k in expected if expected[k] != actual[k]}
     assert len(expected) == 113 + 180 + 13
     assert mismatches == {}
+
+
+def test_excluded_links_are_only_footnote_markers(source_root):
+    links = [a for a in source_root.iter(f"{XHTML}a") if (a.get("href") or "").startswith("#ntr")]
+    texts = {"".join(a.itertext()).replace("\xa0", " ").strip() for a in links}
+    assert links and all(re.fullmatch(r"\((\d+|\*)\)", t) for t in texts)
+
+
+def _count(text: str) -> int:
+    return sum(ch.isalnum() for ch in text)
+
+
+def test_article_paragraphs_match_their_source_element(by_id, source_root):
+    """Per-unit check: each paragraph unit equals the source element carrying its paragraph ID."""
+    mismatches = []
+    for element in source_root.iter(f"{XHTML}div"):
+        match = re.fullmatch(r"(\d{3})\.(\d{3})", element.get("id") or "")
+        parent_id = element.getparent().get("id") or ""
+        # Paragraph divs quoted inside amending articles (102-110) belong to those articles.
+        if match and parent_id == f"art_{int(match.group(1))}":
+            unit_id = f"art-{int(match.group(1))}-{int(match.group(2))}"
+            if _alnum_count(element) != _count(by_id[unit_id].text):
+                mismatches.append(unit_id)
+    assert len([i for i in by_id if by_id[i].kind == "article_paragraph"]) == 500
+    assert mismatches == []
+
+
+def test_definitions_match_their_source_table(by_id, source_root):
+    article = source_root.find(f".//*[@id='art_3']")
+    tables = [c for c in article if c.tag == f"{XHTML}table"]
+    assert len(tables) == 68
+    for number, table in enumerate(tables, start=1):
+        assert _alnum_count(table) == _count(by_id[f"art-3-{number}"].text), number
+
+
+def test_committed_units_file_hash_is_pinned():
+    # Gold labels refer to unit IDs; if the units file changes, the pin must be
+    # updated deliberately (and the question set re-checked).
+    assert hashlib.sha256(UNITS_PATH.read_bytes()).hexdigest() == UNITS_SHA256
 
 
 # --- reproducibility -------------------------------------------------------

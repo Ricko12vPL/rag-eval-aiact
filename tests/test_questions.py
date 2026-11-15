@@ -52,6 +52,11 @@ def test_valid_unanswerable_question():
         {"answerable": False, "gold_units": [], "answer": "something"},  # ...and no answer
         {"gold_units": ["art-6-2", "art-6-2"]},
         {"extra_field": 1},
+        {"question": " " * 20},  # whitespace only
+        {"answerable": "false"},  # no coercion from strings
+        {"answerable": 1},
+        {"gold_units": [""]},
+        {"gold_units": ["Art. 6(2)"]},  # refs are not unit IDs
     ],
 )
 def test_invalid_rows_are_rejected(overrides):
@@ -109,36 +114,102 @@ def test_report_counts(tmp_path):
     assert (report.total, report.unanswerable, report.multi_unit) == (3, 1, 1)
 
 
+def _leaks(tmp_path, dev_rows, test_rows, example_rows=()):
+    paths = {
+        "dev": _write(tmp_path / "dev.jsonl", dev_rows),
+        "test": _write(tmp_path / "test.jsonl", test_rows),
+        "example": _write(tmp_path / "examples.jsonl", list(example_rows)),
+    }
+    return q.duplicate_question_errors(paths)
+
+
 def test_same_question_in_dev_and_test_is_a_leak(tmp_path):
-    dev = _write(tmp_path / "dev.jsonl", [_row()])
-    test = _write(
-        tmp_path / "test.jsonl",
-        [_row(id="test-001", question="  which AI systems listed in an ANNEX count as high-risk? ")],
-    )
-    errors = q.cross_split_errors(dev, test)
+    test_row = _row(id="test-001", question="  which AI systems listed in an ANNEX count as high-risk? ")
+    errors = _leaks(tmp_path, [_row()], [test_row])
     assert len(errors) == 1 and "test-001" in errors[0]
 
 
-# --- seal ------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "Which AI systems listed in an annex count as high-risk",  # punctuation dropped
+        "Which AI systems listed in an annex count as high\u2011risk?",  # non-breaking hyphen
+        "Which AI systems that are listed in an annex count as high-risk?",  # near duplicate
+    ],
+)
+def test_near_duplicates_across_splits_are_leaks(tmp_path, variant):
+    errors = _leaks(tmp_path, [_row()], [_row(id="test-001", question=variant)])
+    assert len(errors) == 1 and "test-001" in errors[0]
+
+
+def test_test_question_copied_into_examples_is_a_leak(tmp_path):
+    example = _row(id="example-001", question="Is emotion recognition at work prohibited by the Act?")
+    test_row = _row(id="test-001", question="Is emotion recognition at work prohibited by the Act?")
+    errors = _leaks(tmp_path, [_row()], [test_row], [example])
+    assert len(errors) == 1
+
+
+def test_repeat_within_one_split_is_reported(tmp_path):
+    rows = [_row(), _row(id="dev-002")]
+    errors = _leaks(tmp_path, rows, [])
+    assert len(errors) == 1 and "dev-002" in errors[0]
+
+
+def test_different_questions_are_not_flagged(tmp_path):
+    other = _row(id="test-001", question="Who supervises general-purpose AI models with systemic risk?")
+    assert _leaks(tmp_path, [_row()], [other]) == []
+
+
+# --- loading and seal ------------------------------------------------------
+
+
+def test_load_rejects_file_level_errors(tmp_path, monkeypatch):
+    monkeypatch.delenv(q.UNSEAL_ENV, raising=False)
+    rows = [
+        _row(id="test-007"),
+        _row(id="dev-002", question="Another valid question text?", gold_units=["art-999-9"]),
+    ]
+    _write(tmp_path / "dev.jsonl", rows)
+    with pytest.raises(ValueError, match="test-007|art-999-9"):
+        q.load_questions("dev", directory=tmp_path, known_units=KNOWN_UNITS)
 
 
 def test_test_split_is_sealed_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv(q.UNSEAL_ENV, raising=False)
-    _write(tmp_path / "test.jsonl", [_row(id="test-001")])
+    path = _write(tmp_path / "test.jsonl", [_row(id="test-001")])
     with pytest.raises(PermissionError, match="sealed"):
-        q.load_questions("test", directory=tmp_path)
+        q.load_questions("test", directory=tmp_path, known_units=KNOWN_UNITS, test_sha256=q.file_sha256(path))
 
 
-def test_test_split_opens_only_with_explicit_unseal(tmp_path, monkeypatch):
-    _write(tmp_path / "test.jsonl", [_row(id="test-001")])
+def test_test_split_cannot_be_unsealed_before_its_hash_is_pinned(tmp_path, monkeypatch):
     monkeypatch.setenv(q.UNSEAL_ENV, "1")
-    assert [x.id for x in q.load_questions("test", directory=tmp_path)] == ["test-001"]
+    _write(tmp_path / "test.jsonl", [_row(id="test-001")])
+    with pytest.raises(PermissionError, match="not pinned"):
+        q.load_questions("test", directory=tmp_path, known_units=KNOWN_UNITS, test_sha256=None)
+
+
+def test_edited_test_split_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv(q.UNSEAL_ENV, "1")
+    path = _write(tmp_path / "test.jsonl", [_row(id="test-001")])
+    pinned = q.file_sha256(path)
+    _write(path, [_row(id="test-001", question="Edited after the freeze, which is not allowed?")])
+    with pytest.raises(PermissionError, match="hash"):
+        q.load_questions("test", directory=tmp_path, known_units=KNOWN_UNITS, test_sha256=pinned)
+
+
+def test_test_split_opens_with_unseal_and_matching_hash(tmp_path, monkeypatch):
+    monkeypatch.setenv(q.UNSEAL_ENV, "1")
+    path = _write(tmp_path / "test.jsonl", [_row(id="test-001")])
+    loaded = q.load_questions(
+        "test", directory=tmp_path, known_units=KNOWN_UNITS, test_sha256=q.file_sha256(path)
+    )
+    assert [x.id for x in loaded] == ["test-001"]
 
 
 def test_dev_split_loads_without_unseal(tmp_path, monkeypatch):
     monkeypatch.delenv(q.UNSEAL_ENV, raising=False)
     _write(tmp_path / "dev.jsonl", [_row()])
-    assert [x.id for x in q.load_questions("dev", directory=tmp_path)] == ["dev-001"]
+    assert [x.id for x in q.load_questions("dev", directory=tmp_path, known_units=KNOWN_UNITS)] == ["dev-001"]
 
 
 def test_file_hash_is_stable(tmp_path):
