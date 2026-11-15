@@ -48,7 +48,15 @@ make test    # unit tests
 
 ## Use of AI in this project
 
-Parts of the code were drafted with Claude Code (Anthropic). The question set, the evaluation protocol and the decisions recorded in [NOTES.md](NOTES.md) are the author's. The metric code and the evaluation loop are reviewed line by line by the author.
+Current state: the code so far (source pinning, parser, question validator, CI) and the draft of [PROTOCOL.md](PROTOCOL.md) were written by Claude Code (Anthropic) and are awaiting the author's line-by-line review. The format examples in `data/questions/examples.jsonl` were also written by Claude Code.
+
+Planned split of work:
+- The dev and test questions are written by the author.
+- The protocol is decided and frozen by the author.
+- The metric code and the evaluation loop are written by the author or reviewed line by line.
+- Decisions are recorded in [NOTES.md](NOTES.md).
+
+This section is updated as the project progresses.
 
 ## License
 

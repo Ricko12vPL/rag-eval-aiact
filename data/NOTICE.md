@@ -15,4 +15,4 @@
 
 ## Questions
 
-`data/questions/*.jsonl` are written by the repository author and released under the MIT license with the code.
+`data/questions/dev.jsonl` and `data/questions/test.jsonl` are written by the repository author. `data/questions/examples.jsonl` holds three format examples drafted with Claude Code; they are excluded from every metric. All question files are released under the MIT license with the code.
