@@ -123,6 +123,14 @@ All variants retrieve units and return a ranked list of unit IDs.
 - API cost is measured on `dev-001` through `dev-010` before any full run, with the selected legal-unit configuration. Reuse identical successful calls later rather than pay twice.
 - Hard cap for all evaluation API calls, pilots, judge calls and retries: **USD 20**. Keep a cumulative ledger; before each serial request reserve its worst-case input plus 512 output-token cost using current verified pricing, and stop before a request could exceed the remainder. Use reported billed usage to reconcile reservations; uncertain charges remain reserved. No API inference is performed at freeze. Initial standard pricing reference: USD 0.75 per million input tokens, USD 4.50 per million output tokens; recheck pricing before the pilot. If projected completion exceeds the remaining budget, stop and report rather than silently reduce the test set or change models.
 
+## Dev selection record
+
+Recorded 2026-11-15, after the single dev retrieval run at commit `d78315b` (`make eval-dev`; outputs in `results/dev/`). Test split not opened.
+
+- Best dev recall@5 on legal units: Hybrid + reranker, 0.864. No other variant lies within 0.03 of it (Dense 0.785, Hybrid 0.772, BM25 0.614), so the MRR@10 step has a single candidate.
+- **Frozen configuration: Hybrid + reranker on legal units**, with the settings of sections 3 and 4. This is the configuration used for generation, the cost pilot, the CI gate baseline and the fixed-chunk comparison on test.
+- This record applies the section 5 rule; it is not a deviation.
+
 ## Deviation log
 
 | Date | Section | Change | Reason |
