@@ -274,14 +274,25 @@ def _cmd_hash() -> int:
     return 0
 
 
+def _cmd_stats() -> int:
+    # Imported here because stats builds on this module (Question, _read_rows).
+    from rag_eval_aiact.stats import report
+
+    sys.stdout.write(report(QUESTIONS_DIR, UNITS_PATH))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m rag_eval_aiact.questions")
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate", help="check question files against the schema and corpus")
     validate.add_argument("--final", action="store_true", help="also enforce protocol counts")
     commands.add_parser("hash", help="print the SHA-256 of the test split for PROTOCOL.md")
+    commands.add_parser("stats", help="aggregate coverage statistics, without question text")
     args = parser.parse_args(argv)
-    return _cmd_validate(args.final) if args.command == "validate" else _cmd_hash()
+    if args.command == "validate":
+        return _cmd_validate(args.final)
+    return _cmd_hash() if args.command == "hash" else _cmd_stats()
 
 
 if __name__ == "__main__":

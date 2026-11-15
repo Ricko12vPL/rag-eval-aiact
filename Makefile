@@ -1,4 +1,4 @@
-.PHONY: setup data test lint questions hash-test
+.PHONY: setup data test lint questions stats hash-test
 
 setup:  ## install pinned dependencies
 	uv sync --locked
@@ -17,6 +17,9 @@ lint:  ## style, lint and type checks
 
 questions:  ## validate question files against the schema and the corpus
 	uv run python -m rag_eval_aiact.questions validate
+
+stats:  ## coverage and difficulty statistics per split (counts only, no question text)
+	uv run python -m rag_eval_aiact.questions stats
 
 hash-test:  ## SHA-256 of the test split, recorded in PROTOCOL.md at freeze
 	uv run python -m rag_eval_aiact.questions hash
