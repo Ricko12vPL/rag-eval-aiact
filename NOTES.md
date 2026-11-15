@@ -20,12 +20,36 @@ Decisions at protocol freeze, 2026-11-15. The parser and pinned corpus remain un
 
 ## Question provenance and limitations
 
-The English questions and short answers paraphrase the original 12 July 2024 OJ PDF, accessed through the [OPI library copy](https://library.opi.gr/wp-content/uploads/1689_2024_EN.pdf) when EUR-Lex PDF access encountered a browser challenge. Gold labels use the existing structural mapping. Examples, the unit inventory and some parsed passages were inspected before drafting, so strict blindness to parser output cannot be claimed. This departure from the draft method is recorded before any evaluation. The questions have not undergone independent human validation. Schema validation does not establish legal answer correctness.
+The English questions and short answers paraphrase the original 12 July 2024 OJ PDF, accessed through the [OPI library copy](https://library.opi.gr/wp-content/uploads/1689_2024_EN.pdf) when EUR-Lex PDF access encountered a browser challenge. Gold labels use the existing structural mapping. The quality revision checked evidence and missing-answer candidates against the pinned corpus. Strict blindness to parser output cannot be claimed. Full independent legal validation remains outstanding; schema validation does not establish legal answer correctness.
 
-The splits contain 50 dev questions (12 unanswerable) and 100 test questions (25 unanswerable), with four multi-unit questions in each. The test is concentrated on definitions; neither split uniformly covers the Regulation. No gold label refers to an annex or recital in this pilot. Semantic topic overlap can remain despite passing the lexical duplicate check. These limitations must accompany future results.
+The revised splits contain 50 dev questions (12 unanswerable) and 100 test questions (25 unanswerable). Multi-unit counts are 9 and 17, of which 6 and 10 cross articles or include annexes. Annex evidence occurs in 5 dev and 9 test questions; recital evidence occurs in 2 and 6. Both splits reach Article 113. Definitions account for 5/49 dev gold references and 7/94 test gold references. Mean question-token overlap with concatenated gold text is 0.432 dev and 0.468 test, using lowercase Unicode word-token sets and intersection divided by question-token count. This is descriptive corpus overlap, not retrieval performance. Semantic topic overlap and ambiguity of legal interpretation remain limitations.
+
+The shared topic quotas and evidence-type sub-strata in PROTOCOL.md control distribution before a deterministic seed-0 allocation. An initial topic-only allocation did not reach the requested 15% multi-unit minimum in dev, so evidence-type quotas were added; the seed was not changed and no retrieval or generation was run. There are only three out-of-domain abstention controls. The other 34 unanswerables request absent technical implementation details, national specifics or post-publication events. Related provisions were searched for terms and concepts such as watermarks, templates, standards, national authorities, logs, reports, energy measurement and review dates. A statement that a template will be developed or a review will occur is not the requested template's contents or the review's findings.
 
 ## Protocol choices
 
-PROTOCOL.md resolves all former open items and defaults: text-only retrieval; unstemmed lowercase BM25 without stopwords; pinned BGE-M3 and reranker revisions; RRF 60 with depth 100 and reranking depth 50; 256-token windows with overlap 32; fractional unit recall; dev selection within 1 percentage point followed by MRR; five context items; dated GPT-5.4 mini; exact abstention; optional human-gated judge at kappa 0.60; 10,000 bootstrap resamples with seed 0; revision-keyed CI cache; USD 20 evaluation API cap. Future retrieval and generation implementation is outside this freeze task.
+PROTOCOL.md resolves all former open items and defaults: text-only retrieval; unstemmed lowercase BM25 without stopwords; pinned BGE-M3 and reranker revisions; RRF 60 with depth 100 and reranking depth 50; 256-token windows with overlap 32; fractional unit recall; dev selection within 3 percentage points followed by MRR; a CI gate on loss greater than one question-equivalent; five context items; dated GPT-5.4 mini; exact abstention; optional human-gated judge at kappa 0.60; 10,000 bootstrap resamples with seed 0; revision-keyed CI cache; USD 20 evaluation API cap. Future retrieval and generation implementation is outside this freeze task.
 
 All seven parser proposals are resolved. No retrieval or answer metric has been computed, and the test loader has not been unsealed.
+
+## Split reconstruction metadata
+
+Only identifiers are listed here; question texts remain in their split files. Reconstruct the combined pool using these memberships, then apply the sorting, evidence-type classification and PRNG procedure in PROTOCOL.md. A cross-unit item spans different article numbers or includes an annex; multiple paragraphs or points within one article form the same-article stratum.
+
+| Topic | Dev IDs | Test IDs |
+|---|---|---|
+| Articles 1–4 | dev-005, dev-006, dev-029, dev-031, dev-037, dev-044 | test-005, test-027, test-039, test-044, test-051, test-056, test-059, test-080, test-081, test-096, test-098, test-099 |
+| Article 5 | dev-023, dev-027, dev-038 | test-010, test-035, test-041, test-065, test-073, test-088 |
+| Classification / Annexes I and III | dev-003, dev-004, dev-017, dev-019, dev-045, dev-046 | test-003, test-012, test-048, test-054, test-058, test-061, test-064, test-076, test-084, test-091, test-094 |
+| Articles 8–49 | dev-007, dev-010, dev-013, dev-015, dev-020, dev-030, dev-032, dev-040 | test-015, test-018, test-021, test-023, test-028, test-037, test-049, test-067, test-071, test-082, test-083, test-090, test-093, test-095, test-100 |
+| Articles 50–56 | dev-014, dev-022, dev-025, dev-039, dev-049 | test-001, test-017, test-019, test-022, test-034, test-038, test-040, test-078, test-085 |
+| Articles 57–94 | dev-009, dev-011, dev-024, dev-035 | test-007, test-042, test-045, test-046, test-062, test-066, test-086, test-092 |
+| Articles 95–113 | dev-021, dev-042, dev-043, dev-050 | test-030, test-036, test-043, test-050, test-057, test-074, test-077, test-089 |
+| Recitals | dev-028, dev-048 | test-009, test-013, test-020, test-053, test-055, test-072 |
+
+| Unanswerable stratum | Dev IDs | Test IDs |
+|---|---|---|
+| Standards, templates and codes | dev-033, dev-034, dev-041, dev-047 | test-004, test-011, test-014, test-024, test-033, test-052, test-087, test-097 |
+| National details | dev-008, dev-016, dev-018, dev-026 | test-002, test-006, test-016, test-031, test-047, test-068, test-079 |
+| Later events | dev-001, dev-002, dev-012 | test-026, test-029, test-032, test-060, test-063, test-069, test-070, test-075 |
+| Out-of-domain controls | dev-036 | test-008, test-025 |

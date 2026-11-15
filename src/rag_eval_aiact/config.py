@@ -22,7 +22,7 @@ UNITS_SHA256 = "16e63c8fbaf34304c9a58d47da1865e0a85b7ac427e59a0a356bd4cd00f7efdf
 QUESTIONS_DIR = DATA_DIR / "questions"
 # SHA-256 of data/questions/test.jsonl, pinned at protocol freeze (make hash-test).
 # Until it is set, the test split cannot be unsealed.
-TEST_SHA256: str | None = "b1017102e9ae4c158f03f4674ff08c656e9aa8cfe93c4266d794ee887074296f"
+TEST_SHA256: str | None = "e6ce4c2b838b9bbb103ec9067d29e4b45b13a6ed715255fe11ea8997779448ee"
 
 # Question-set targets from PROTOCOL.md. `questions validate --final` enforces them.
 TARGET_COUNTS = {"dev": 50, "test": 100}

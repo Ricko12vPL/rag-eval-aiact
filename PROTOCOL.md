@@ -1,6 +1,6 @@
 # Evaluation protocol
 
-**Status: FROZEN, 2026-11-15**, by the commit titled `docs: freeze protocol`, before computing retrieval or answer metrics. Any subsequent change requires a dated reason in the deviation log.
+**Status: FROZEN, revised 2026-11-15**, by a new commit titled `docs: freeze protocol`, after question-quality review and before computing retrieval or answer metrics. This supersedes the local freeze `642d1c4`; see the deviation log. Any subsequent change requires a dated reason in that log.
 
 ## 1. Corpus
 
@@ -20,11 +20,28 @@
 
 - **Size and splits.** 150 English questions: 50 dev (38 answerable) and 100 test (75 answerable). Three examples remain outside every metric.
 - **Unanswerable items.** Target 0.25, tolerance ± 0.05, enforced by `questions validate --final`; actual counts are 12 dev and 25 test. These measure abstention.
-- **How questions are written.** Questions paraphrase the original OJ PDF dated 12 July 2024, accessed through the [OPI library copy](https://library.opi.gr/wp-content/uploads/1689_2024_EN.pdf); official identifier: https://data.europa.eu/eli/reg/2024/1689/oj. Later amendments are outside this corpus. Examples, the unit inventory and some parsed passages were inspected before drafting; strict blindness to parser output cannot be claimed. Gold IDs are assigned from the existing structural mapping. Four questions in each split require multiple units, including cross-article questions. This pilot has not undergone independent human validation; coverage is concentrated on definitions, high-risk obligations and transparency/GPAI provisions, rather than representative of every chapter and annex.
+- **How questions are written.** Questions paraphrase the original OJ PDF dated 12 July 2024, accessed through the [OPI library copy](https://library.opi.gr/wp-content/uploads/1689_2024_EN.pdf); official identifier: https://data.europa.eu/eli/reg/2024/1689/oj. Later amendments are outside this corpus. Revision after quality review uses the pinned corpus to check supporting units and whether requested details are absent. Strict blindness to parser output cannot be claimed. Full independent legal validation remains outstanding.
+- **Coverage and allocation.** Construct one pool, stratify by primary topic and evidence type, then allocate randomly with seed 0. Counts below apply to answerable questions, with one primary topic per question even if evidence spans topics. The target shares are approximate, not a claim of population representativeness. Questions about application dates belong to the final-provisions stratum even when they also cite Article 6.
+
+| Primary topic | Dev | Test | Dev allocation: single / same-article multi / cross-article-or-annex multi |
+|---|---:|---:|---|
+| Articles 1–4: scope and definitions | 6 | 12 | 5 / 1 / 0 |
+| Article 5: prohibitions | 3 | 6 | 3 / 0 / 0 |
+| Articles 6–7 and Annexes I, III: classification | 6 | 11 | 2 / 0 / 4 |
+| Articles 8–49: operator obligations, including deployers | 8 | 15 | 7 / 0 / 1 |
+| Articles 50–56: transparency and general-purpose models | 5 | 9 | 4 / 0 / 1 |
+| Articles 57–94: sandboxes, incidents and remedies | 4 | 8 | 3 / 1 / 0 |
+| Articles 95–113: codes, penalties and application dates | 4 | 8 | 3 / 1 / 0 |
+| Recital-based explanations | 2 | 6 | 2 / 0 / 0 |
+| Total answerable | 38 | 75 | 29 / 3 / 6 |
+
+- **Evidence complexity.** At least 15% of all questions in each split require multiple units: 9/50 dev and 17/100 test. At least half of those cross articles or include an annex: 6/9 and 10/17. Gold references to Article 3 account for 5/49 in dev and 7/94 in test. Both splits cover Article 113, annexes and recitals.
+- **Unanswerable design.** Of 37 unanswerable questions, 12 ask for details deferred to standards, templates or codes; 11 ask for national implementation details; 11 ask about events or findings after the July 2024 text; only 3 are deliberately out-of-domain controls. Allocate these strata 4/8, 4/7, 3/8 and 1/2 to dev/test. Related text is insufficient when it merely delegates a decision, supplies a deadline, or names a class of techniques without the specific detail requested. Corpus searches and review of related provisions precede the unanswerable label.
+- **Deterministic split procedure.** Use one Mulberry32 PRNG initialised with unsigned state 0, and descending Fisher–Yates (`j=floor(random()*(i+1))`). Visit topic rows in table order and evidence strata in the order single, same-article multi, cross-article-or-annex multi; sort each pool lexicographically by question text before shuffling, assign the specified number to dev and the remainder to test. Then visit the four unanswerable strata in the order above with the same PRNG, sorting and shuffling each. Finally shuffle the complete dev list and then test list with the continuing PRNG and assign consecutive IDs. No seed search or retrieval-based allocation is used. Membership metadata is recorded in NOTES.md to reconstruct the pool.
 - **Gold units.** For an answerable question, the gold units are the minimal set of units needed to answer it fully. Each answerable question also has a short reference answer.
 - **Validation.** The schema and its checks are in `src/rag_eval_aiact/questions.py`. `make questions` must pass, and so must `questions validate --final`.
 - **Test seal.** The test split is sealed by its hash, which is recorded here at freeze:
-  - `data/questions/test.jsonl` SHA-256: `b1017102e9ae4c158f03f4674ff08c656e9aa8cfe93c4266d794ee887074296f`.
+  - `data/questions/test.jsonl` SHA-256: `e6ce4c2b838b9bbb103ec9067d29e4b45b13a6ed715255fe11ea8997779448ee`.
   - The same hash is pinned in `config.TEST_SHA256`. The evaluation code refuses to load the test split unless `RAG_EVAL_UNSEAL_TEST=1` is set and the file still matches the pinned hash.
 - **Duplicates.** `make questions` rejects a question that repeats, or nearly repeats, another one in dev, test or the examples file. A near repeat means token-set Jaccard of at least 0.8 after normalisation. This lexical check does not guarantee semantic independence; shared legal concepts across splits are a limitation.
 - **Units pin.** `data/processed/units.jsonl` is pinned by SHA-256 in `config.UNITS_SHA256`, so the meaning of a gold unit ID cannot change silently.
@@ -59,7 +76,7 @@ All variants retrieve units and return a ranked list of unit IDs.
 - **recall@5.** The fraction of a question's gold units that appear in the top 5 results, averaged over questions; not an any-hit measure.
 - **MRR@10.** The reciprocal rank of the first gold unit within the top 10 (0 if none), averaged.
 - **nDCG@10.** Binary relevance (1 for a gold unit, 0 otherwise), log2 discount, normalised by the ideal ranking for that question.
-- **Selection rule.** On legal units, retain variants no more than 0.01 absolute recall@5 below the best dev value; among these choose the highest MRR@10. Exact MRR ties use the fixed order BM25, Dense, Hybrid, Hybrid + reranker. Freeze the selected variant before opening test. Chunking is a comparison of that variant, not a second variant-selection step.
+- **Selection rule.** On legal units, retain variants no more than 0.03 absolute recall@5 below the best dev value; among these choose the highest MRR@10. Exact MRR ties use the fixed order BM25, Dense, Hybrid, Hybrid + reranker. The 0.03 tolerance is chosen before any metric because one full-credit answerable dev question contributes about 0.0263; multi-unit questions can contribute smaller fractions. Freeze the selected variant before opening test. Chunking is a comparison of that variant, not a second variant-selection step.
 
 ## 6. Generation and answer metrics
 
@@ -98,7 +115,7 @@ All variants retrieve units and return a ranked list of unit IDs.
 ## 10. CI gate
 
 - CI runs retrieval evaluation on the dev split for the frozen configuration.
-- It fails when recall@5 drops by more than 2 pp against the baseline stored in the repository.
+- It fails when the loss in total per-question recall@5 exceeds one question-equivalent against the stored baseline: `sum(baseline_recall_q - current_recall_q) > 1 + 1e-12`, over the same answerable dev questions. With 38 questions this is a mean recall loss greater than 1/38 (about 2.63 pp). This uses fractional per-question recall, not a count of any-hit successes; losing exactly one full-credit question does not fail the gate.
 - **Model cache.** Cache model weights and tokenizers by exact repository/revision, OS, Python version and dependency-lock hash; embeddings additionally by units SHA-256 and preprocessing/chunking settings. Verify revision on hits; download pinned files on misses, without mutable fallback keys. Compare only baselines with identical corpus, questions and configuration.
 
 ## 11. Cost
@@ -111,3 +128,4 @@ All variants retrieve units and return a ranked list of unit IDs.
 | Date | Section | Change | Reason |
 |---|---|---|---|
 | 2026-11-15 | Editorial | Updated introductory and question-method wording; evaluation design, question files and hashes unchanged. | Requested editorial revision. |
+| 2026-11-15 | 2, 5, 10 | Revised question pool and stratified splits after quality review, before any retrieval or answer metric; increased multi-unit coverage and replaced easy unanswerables; selection tolerance 0.01 to 0.03 and CI loss threshold 2 pp to more than one question-equivalent. Supersedes local commit `642d1c4`, whose test SHA-256 was `b1017102e9ae4c158f03f4674ff08c656e9aa8cfe93c4266d794ee887074296f`; new test SHA-256 is `e6ce4c2b838b9bbb103ec9067d29e4b45b13a6ed715255fe11ea8997779448ee`. | Quality review identified topic imbalance, insufficient coverage, too few multi-unit questions and trivial abstention cases; small dev sample motivated the threshold changes. No results informed this revision. |
