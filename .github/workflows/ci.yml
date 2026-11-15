@@ -27,4 +27,6 @@ jobs:
       - name: Tests
         run: make test
       - name: Question files
-        run: make questions
+        run: |
+          uv run python -m rag_eval_aiact.questions validate --final
+          make split-check

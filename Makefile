@@ -1,4 +1,4 @@
-.PHONY: setup data test lint questions stats hash-test
+.PHONY: setup data test lint questions stats split-check hash-test
 
 setup:  ## install pinned dependencies
 	uv sync --locked
@@ -20,6 +20,9 @@ questions:  ## validate question files against the schema and the corpus
 
 stats:  ## coverage and difficulty statistics per split (counts only, no question text)
 	uv run python -m rag_eval_aiact.questions stats
+
+split-check:  ## re-run the seed-0 split allocation and compare with the committed files
+	uv run python -m rag_eval_aiact.split
 
 hash-test:  ## SHA-256 of the test split, recorded in PROTOCOL.md at freeze
 	uv run python -m rag_eval_aiact.questions hash
