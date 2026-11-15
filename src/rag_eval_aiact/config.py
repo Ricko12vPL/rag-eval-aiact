@@ -17,3 +17,8 @@ RAW_PATH = DATA_DIR / "raw" / "aiact_en.xhtml"
 
 UNITS_PATH = DATA_DIR / "processed" / "units.jsonl"
 QUESTIONS_DIR = DATA_DIR / "questions"
+
+# Question-set targets from PROTOCOL.md. `questions validate --final` enforces them.
+TARGET_COUNTS = {"dev": 50, "test": 100}
+TARGET_UNANSWERABLE_SHARE = 0.25
+UNANSWERABLE_SHARE_TOLERANCE = 0.05
