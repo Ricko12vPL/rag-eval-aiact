@@ -10,8 +10,7 @@ DATA_DIR = ROOT / "data"
 # http://publications.europa.eu/resource/celex/32024R1689 redirects here today,
 # but may point to a newer manifestation later, so the pin is on this URL and its hash.
 SOURCE_URL = (
-    "https://publications.europa.eu/resource/cellar/"
-    "dc8116a1-3fe6-11ef-865a-01aa75ed71a1.0006.03/DOC_1"
+    "https://publications.europa.eu/resource/cellar/dc8116a1-3fe6-11ef-865a-01aa75ed71a1.0006.03/DOC_1"
 )
 SOURCE_SHA256 = "8f0b656302f9864cc87e040c371f209a9d65ae1a6cecc25ca5eb737e872d721a"
 RAW_PATH = DATA_DIR / "raw" / "aiact_en.xhtml"

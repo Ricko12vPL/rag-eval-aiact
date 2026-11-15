@@ -15,9 +15,7 @@ from rag_eval_aiact.parse import load_units, parse_file, units_to_jsonl
 
 XHTML = "{http://www.w3.org/1999/xhtml}"
 ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"]
-ID_PATTERN = re.compile(
-    r"^(art-\d+(-(\d+|intro))?|rct-\d+|anx-[IVX]+(-[A-Z0-9]+)?(-(\d+|[a-z]|intro))?)$"
-)
+ID_PATTERN = re.compile(r"^(art-\d+(-(\d+|intro))?|rct-\d+|anx-[IVX]+(-[A-Z0-9]+)?(-(\d+|[a-z]|intro))?)$")
 
 
 @pytest.fixture(scope="module")
@@ -132,10 +130,11 @@ def test_annex_without_points_is_one_unit(by_id):
     assert not any(i.startswith("anx-II-") for i in by_id)
 
 
-def test_footnote_markers_are_removed(by_id):
-    # Recital 3 carries a footnote reference in the source; Article 108 quotes
-    # amending text that contains a footnote body.
-    assert not re.search(r"\(\d+\)\s*$", by_id["rct-3"].text.split(".")[0])
+def test_footnote_markers_and_bodies_are_removed(by_id):
+    # In the source, Recital 11 ends with footnote marker (15); Articles 102-109
+    # quote amending text with a "(*)" marker and a footnote body.
+    assert by_id["rct-11"].text.endswith("of the European Parliament and of the Council.")
+    assert all("(*)" not in u.text for u in by_id.values())
     assert all("OJ C 517" not in u.text for u in by_id.values())
 
 
@@ -149,9 +148,7 @@ def _is_excluded(element) -> bool:
         return True
     if element.tag == f"{XHTML}a" and href.startswith("#nt"):
         return True
-    if cls in {"oj-ti-art", "eli-title", "oj-doc-ti"}:
-        return True
-    return False
+    return cls in {"oj-ti-art", "eli-title", "oj-doc-ti"}
 
 
 def _alnum_count(element) -> int:
