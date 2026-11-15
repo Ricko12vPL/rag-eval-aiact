@@ -4,13 +4,12 @@ The coverage test re-reads the source with its own minimal logic, so a parser
 bug that drops or duplicates text cannot hide behind shared code.
 """
 
+import hashlib
 import re
 from collections import Counter
 
 import pytest
 from lxml import etree
-
-import hashlib
 
 from rag_eval_aiact import parse
 from rag_eval_aiact.config import RAW_PATH, UNITS_PATH, UNITS_SHA256
@@ -256,7 +255,7 @@ def test_article_paragraphs_match_their_source_element(by_id, source_root):
 
 
 def test_definitions_match_their_source_table(by_id, source_root):
-    article = source_root.find(f".//*[@id='art_3']")
+    article = source_root.find(".//*[@id='art_3']")
     tables = [c for c in article if c.tag == f"{XHTML}table"]
     assert len(tables) == 68
     for number, table in enumerate(tables, start=1):

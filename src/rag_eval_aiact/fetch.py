@@ -26,16 +26,32 @@ def download(url: str, dest: Path) -> None:
 
 
 def ensure_source(path: Path = RAW_PATH, url: str = SOURCE_URL, expected: str = SOURCE_SHA256) -> Path:
-    """Return the path of a verified source file, downloading it if absent."""
-    if not path.exists():
-        download(url, path)
+    """Return the path of a verified source file, downloading it if absent.
+
+    A download goes to a temporary file and replaces `path` only after its hash
+    matches, so a corrupt or partial download never stays in place.
+    """
+    if path.exists():
+        _check(path, expected)
+        return path
+    partial = path.with_name(path.name + ".part")
+    try:
+        download(url, partial)
+        _check(partial, expected)
+    except RuntimeError:
+        partial.unlink(missing_ok=True)
+        raise
+    partial.replace(path)
+    return path
+
+
+def _check(path: Path, expected: str) -> None:
     actual = sha256_of(path)
     if actual != expected:
         raise RuntimeError(
             f"SHA-256 mismatch for {path}: expected {expected}, got {actual}. "
             "The pinned source changed or the download is corrupt."
         )
-    return path
 
 
 def main() -> int:

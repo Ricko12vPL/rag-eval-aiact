@@ -21,16 +21,28 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from rag_eval_aiact.config import (
+    NEAR_DUPLICATE_JACCARD,
     QUESTIONS_DIR,
     TARGET_COUNTS,
     TARGET_UNANSWERABLE_SHARE,
+    TEST_SHA256,
     UNANSWERABLE_SHARE_TOLERANCE,
     UNITS_PATH,
 )
@@ -38,16 +50,24 @@ from rag_eval_aiact.config import (
 UNSEAL_ENV = "RAG_EVAL_UNSEAL_TEST"
 SPLITS = ("dev", "test")
 MIN_QUESTION_CHARS = 15
+UnitId = Annotated[str, StringConstraints(pattern=r"^(art|rct|anx)(-[A-Za-z0-9]+)+$")]
 
 
 class Question(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str = Field(pattern=r"^(dev|test|example)-\d{3}$")
-    question: str = Field(min_length=MIN_QUESTION_CHARS)
-    answerable: bool
-    gold_units: tuple[str, ...]
+    question: str
+    answerable: StrictBool
+    gold_units: tuple[UnitId, ...]
     answer: str | None = None
+
+    @field_validator("question")
+    @classmethod
+    def _long_enough(cls, text: str) -> str:
+        if len(text.strip()) < MIN_QUESTION_CHARS:
+            raise ValueError(f"question must have at least {MIN_QUESTION_CHARS} non-blank characters")
+        return text
 
     @field_validator("gold_units")
     @classmethod
@@ -84,7 +104,9 @@ def file_sha256(path: Path) -> str:
 
 
 def _normalise(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().lower()
+    """NFKC, lower case, punctuation and symbols to spaces, collapsed whitespace."""
+    folded = unicodedata.normalize("NFKC", text).lower()
+    return " ".join(re.sub(r"[^\w]+", " ", folded).split())
 
 
 def _read_rows(path: Path) -> tuple[list[tuple[int, Question]], list[str]]:
@@ -124,16 +146,37 @@ def validate_file(path: Path, split: str, known_units: set[str]) -> Report:
     )
 
 
-def cross_split_errors(dev_path: Path, test_path: Path) -> list[str]:
-    """The same question text in dev and test would leak test items into tuning."""
-    dev_rows, _ = _read_rows(dev_path)
-    test_rows, _ = _read_rows(test_path)
-    dev_texts = {_normalise(q.question) for _, q in dev_rows}
-    return [
-        f"{test_path.name}:{n}: {q.id} repeats a dev question"
-        for n, q in test_rows
-        if _normalise(q.question) in dev_texts
-    ]
+def _jaccard(a: set[str], b: set[str]) -> float:
+    return len(a & b) / len(a | b) if a | b else 1.0
+
+
+def duplicate_question_errors(paths: dict[str, Path]) -> list[str]:
+    """Repeated or near-identical questions within or across files.
+
+    Across dev and test this is a leak (a test item would be tuned on); a test
+    question copied into the public examples file would also be exposed.
+    """
+    seen: list[tuple[str, str, set[str]]] = []
+    errors: list[str] = []
+    for path in paths.values():
+        if not path.exists():
+            continue
+        rows, _ = _read_rows(path)
+        for number, question in rows:
+            text = _normalise(question.question)
+            tokens = set(text.split())
+            match = next(
+                (
+                    qid
+                    for qid, other, other_tokens in seen
+                    if other == text or _jaccard(tokens, other_tokens) >= NEAR_DUPLICATE_JACCARD
+                ),
+                None,
+            )
+            if match is not None:
+                errors.append(f"{path.name}:{number}: {question.id} repeats or nearly repeats {match}")
+            seen.append((question.id, text, tokens))
+    return errors
 
 
 def target_errors(report: Report) -> list[str]:
@@ -149,16 +192,41 @@ def target_errors(report: Report) -> list[str]:
     return errors
 
 
-def load_questions(split: str, directory: Path = QUESTIONS_DIR) -> list[Question]:
-    """Load a split for evaluation. The test split stays sealed unless explicitly unsealed."""
+def load_questions(
+    split: str,
+    directory: Path = QUESTIONS_DIR,
+    known_units: set[str] | None = None,
+    test_sha256: str | None = TEST_SHA256,
+) -> list[Question]:
+    """Load a split for evaluation, with the same checks as `questions validate`.
+
+    The test split opens only when RAG_EVAL_UNSEAL_TEST=1 is set, its hash is
+    pinned in config.TEST_SHA256, and the file still matches that hash.
+    """
     if split not in SPLITS:
         raise ValueError(f"unknown split {split!r}")
-    if split == "test" and os.environ.get(UNSEAL_ENV) != "1":
-        raise PermissionError(f"the test split is sealed; set {UNSEAL_ENV}=1 only for the single final run")
-    rows, errors = _read_rows(directory / f"{split}.jsonl")
-    if errors:
-        raise ValueError("invalid question file:\n" + "\n".join(errors))
+    path = directory / f"{split}.jsonl"
+    if split == "test":
+        _check_seal(path, test_sha256)
+    report = validate_file(path, split, _known_units() if known_units is None else known_units)
+    if report.errors:
+        raise ValueError("invalid question file:\n" + "\n".join(report.errors))
+    rows, _ = _read_rows(path)
     return [question for _, question in rows]
+
+
+def _check_seal(path: Path, pinned: str | None) -> None:
+    if os.environ.get(UNSEAL_ENV) != "1":
+        raise PermissionError(f"the test split is sealed; set {UNSEAL_ENV}=1 only for the single final run")
+    if pinned is None:
+        raise PermissionError(
+            "the test split hash is not pinned in config.TEST_SHA256; freeze the protocol first"
+        )
+    actual = file_sha256(path)
+    if actual != pinned:
+        raise PermissionError(
+            f"test split hash {actual} does not match the pinned {pinned}; the file changed"
+        )
 
 
 # --- CLI -------------------------------------------------------------------
@@ -187,9 +255,12 @@ def _cmd_validate(final: bool) -> int:
             f"{split}: {report.total} questions, {report.unanswerable} unanswerable, "
             f"{report.multi_unit} multi-unit, {len(report.errors)} errors"
         )
-    dev, test = QUESTIONS_DIR / "dev.jsonl", QUESTIONS_DIR / "test.jsonl"
-    if dev.exists() and test.exists():
-        errors.extend(cross_split_errors(dev, test))
+    errors.extend(
+        duplicate_question_errors(
+            {split: QUESTIONS_DIR / f"{split}.jsonl" for split in SPLITS}
+            | {"example": QUESTIONS_DIR / "examples.jsonl"}
+        )
+    )
     sys.stdout.write("\n".join(lines + errors) + "\n")
     return 1 if errors else 0
 

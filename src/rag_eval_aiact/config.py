@@ -16,9 +16,19 @@ SOURCE_SHA256 = "8f0b656302f9864cc87e040c371f209a9d65ae1a6cecc25ca5eb737e872d721
 RAW_PATH = DATA_DIR / "raw" / "aiact_en.xhtml"
 
 UNITS_PATH = DATA_DIR / "processed" / "units.jsonl"
+# Gold labels refer to unit IDs. If the parser output changes, this pin must be
+# updated deliberately and the question files re-validated (make questions).
+UNITS_SHA256 = "16e63c8fbaf34304c9a58d47da1865e0a85b7ac427e59a0a356bd4cd00f7efdf"
 QUESTIONS_DIR = DATA_DIR / "questions"
+# SHA-256 of data/questions/test.jsonl, pinned at protocol freeze (make hash-test).
+# Until it is set, the test split cannot be unsealed.
+TEST_SHA256: str | None = None
 
 # Question-set targets from PROTOCOL.md. `questions validate --final` enforces them.
 TARGET_COUNTS = {"dev": 50, "test": 100}
 TARGET_UNANSWERABLE_SHARE = 0.25
 UNANSWERABLE_SHARE_TOLERANCE = 0.05
+
+# Two questions whose normalised token sets overlap at least this much (Jaccard)
+# are reported as near-duplicates by `questions validate` (proposed in PROTOCOL.md).
+NEAR_DUPLICATE_JACCARD = 0.8

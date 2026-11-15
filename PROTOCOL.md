@@ -25,7 +25,9 @@
 - **Validation.** The schema and its checks are in `src/rag_eval_aiact/questions.py`. `make questions` must pass, and so must `questions validate --final`.
 - **Test seal.** The test split is sealed by its hash, which is recorded here at freeze:
   - `data/questions/test.jsonl` SHA-256: `<recorded at freeze>`.
-  - The evaluation code refuses to load the test split unless `RAG_EVAL_UNSEAL_TEST=1` is set.
+  - The same hash is pinned in `config.TEST_SHA256`. The evaluation code refuses to load the test split unless `RAG_EVAL_UNSEAL_TEST=1` is set and the file still matches the pinned hash.
+- **Duplicates.** `make questions` rejects a question that repeats, or nearly repeats, another one in dev, test or the examples file. A near repeat means token-set Jaccard of at least 0.8 after normalisation *(proposed)*.
+- **Units pin.** `data/processed/units.jsonl` is pinned by SHA-256 in `config.UNITS_SHA256`, so the meaning of a gold unit ID cannot change silently.
 - **OPEN:** whether a question may have gold units of different kinds, e.g. an article paragraph together with the recital that explains it. If yes, does retrieving only the article count as a partial hit?
 
 ## 3. Retrieval variants

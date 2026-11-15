@@ -29,7 +29,7 @@ from rag_eval_aiact.fetch import ensure_source
 
 XHTML = "{http://www.w3.org/1999/xhtml}"
 GROUP_ID = re.compile(r"(art|rct|anx)_([0-9IVX]+)")
-PARAGRAPH_ID = re.compile(r"\d{3}\.(\d{3})")
+PARAGRAPH_ID = re.compile(r"(\d{3})\.(\d{3})")
 # A line that is only a list label, e.g. "1.", "3.1.", "(a)", "(iv)", "(12)", or a dash.
 LABEL = re.compile(r"\([0-9a-z]{1,5}\)|\d+(\.\d+)*\.|[—–-]")
 SECTION_HEADING = re.compile(r"Section\s+([A-Z0-9]+)\b")
@@ -74,11 +74,17 @@ def _clean(text: str) -> str:
     return re.sub(r" ([.,;:])", r"\1", collapsed).strip()
 
 
+def _is_superscript(element) -> bool:
+    return _local(element) == "span" and "oj-super" in _cls(element).split()
+
+
 def _inline_text(element) -> str:
+    """Inline text without footnote markers; superscripts become '^' (10^25, not 1025)."""
     parts = [element.text or ""]
     for child in element:
         if not _is_excluded(child):
-            parts.append(_inline_text(child))
+            prefix = "^" if _is_superscript(child) else ""
+            parts.append(prefix + _inline_text(child))
         parts.append(child.tail or "")
     return "".join(parts)
 
@@ -169,9 +175,9 @@ def _article_title(element) -> str:
 
 def _paragraph(element, article: int, base: dict) -> dict:
     match = PARAGRAPH_ID.fullmatch(element.get("id") or "")
-    if match is None:
+    if match is None or int(match.group(1)) != article:
         raise ValueError(f"Article {article}: unexpected paragraph id {element.get('id')!r}")
-    number = int(match.group(1))
+    number = int(match.group(2))
     return dict(
         base,
         id=f"art-{article}-{number}",
@@ -267,15 +273,22 @@ def _annex(element, annex: str) -> list[dict]:
         if _cls(child) == "oj-doc-ti":
             continue
         event, key = _annex_event(child)
+        opened: tuple[str | None, str] | None = None
         if event == "section":
-            section, current, in_group = key, (key, "intro"), False
+            opened, in_group = (key, "intro"), False
         elif event == "group":
-            current, in_group = (section, key), True
+            opened, in_group = (section, key), True
         elif event == "point" or (event == "letter" and not in_group):
-            current, in_group = (section, key), False
+            opened, in_group = (section, key), False
         elif current is None:
-            current = (section, "intro")
-        groups.setdefault(current, []).extend(_lines(child))
+            opened = (section, "intro")
+        if opened is not None:
+            if opened in groups:
+                raise ValueError(f"Annex {annex}: unit key {opened} reopened; IDs would collide")
+            section, current = opened[0], opened
+            groups[current] = []
+        assert current is not None
+        groups[current].extend(_lines(child))
 
     if list(groups) == [(None, "intro")]:
         return [
