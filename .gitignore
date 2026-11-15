@@ -7,3 +7,5 @@ htmlcov/
 dist/
 .env
 runs/
+cache/
+.DS_Store

@@ -1,4 +1,4 @@
-.PHONY: setup data test lint questions stats split-check hash-test
+.PHONY: setup data test lint questions stats split-check hash-test sanity eval-dev
 
 setup:  ## install pinned dependencies
 	uv sync --locked
@@ -26,3 +26,9 @@ split-check:  ## re-run the seed-0 split allocation and compare with the committ
 
 hash-test:  ## SHA-256 of the test split, recorded in PROTOCOL.md at freeze
 	uv run python -m rag_eval_aiact.questions hash
+
+sanity:  ## retrieval checks without dev labels: self-retrieval and the three public examples
+	uv run python -m rag_eval_aiact.evaluate sanity
+
+eval-dev:  ## the dev retrieval run: four variants, selection, chunking ablation -> results/dev/
+	uv run python -m rag_eval_aiact.evaluate retrieval
