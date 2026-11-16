@@ -1,0 +1,44 @@
+name: retrieval-gate
+
+# PROTOCOL.md section 10: re-run the frozen retrieval configuration on dev and
+# fail on a recall@5 loss of more than one question-equivalent.
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "data/**", "results/dev/**", "pyproject.toml", "uv.lock", ".github/workflows/gate.yml"]
+  pull_request:
+    paths: ["src/**", "data/**", "results/dev/**", "pyproject.toml", "uv.lock", ".github/workflows/gate.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      HF_HOME: ${{ github.workspace }}/.hf
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - name: Install
+        run: uv sync --locked
+      # Exact keys only, no restore-keys fallback: weights by model revisions (models.py),
+      # OS, Python and lock file; embeddings additionally by units and chunking settings.
+      - name: Model cache
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: hf-${{ runner.os }}-py3.12-${{ hashFiles('uv.lock', 'src/rag_eval_aiact/models.py') }}
+      - name: Embedding cache
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: >-
+            dense-${{ runner.os }}-py3.12-${{ hashFiles('uv.lock', 'src/rag_eval_aiact/models.py',
+            'src/rag_eval_aiact/chunking.py', 'data/processed/units.jsonl') }}
+      - name: Gate
+        run: make gate

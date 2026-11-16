@@ -24,6 +24,10 @@ QUESTIONS_DIR = DATA_DIR / "questions"
 # Until it is set, the test split cannot be unsealed.
 TEST_SHA256: str | None = "e6ce4c2b838b9bbb103ec9067d29e4b45b13a6ed715255fe11ea8997779448ee"
 
+# Retrieval variant frozen by the section 5 rule on dev (PROTOCOL.md, "Dev selection record").
+# Later stages read this constant; the selection rule never runs on test.
+SELECTED_VARIANT = "rerank"
+
 # Question-set targets from PROTOCOL.md. `questions validate --final` enforces them.
 TARGET_COUNTS = {"dev": 50, "test": 100}
 TARGET_UNANSWERABLE_SHARE = 0.25

@@ -48,7 +48,7 @@ make test    # unit tests
 
 ## Use of AI in this project
 
-Current state: the code so far (source pinning, parser, question validator, statistics and split check, retrieval variants, chunking, metrics, bootstrap and the dev evaluation loop, CI) and the first draft of [PROTOCOL.md](PROTOCOL.md) were written by Claude Code (Anthropic) and are awaiting the author's line-by-line review. The format examples in `data/questions/examples.jsonl` were also written by Claude Code. The dev and test questions were written by the author, who also decided and froze the protocol. During a quality review Claude Code read an earlier dev file, 22 of whose questions later moved into the test split; details in [NOTES.md](NOTES.md).
+Current state: the code so far (source pinning, parser, question validator, statistics and split check, retrieval variants, chunking, metrics, bootstrap, the dev evaluation loop, generation with the cost ledger, answer metrics, the CI gate and the report) and the first draft of [PROTOCOL.md](PROTOCOL.md) were written by Claude Code (Anthropic) and are awaiting the author's line-by-line review. The format examples in `data/questions/examples.jsonl` were also written by Claude Code. The dev and test questions were written by the author, who also decided and froze the protocol. During a quality review Claude Code read an earlier dev file, 22 of whose questions later moved into the test split; details in [NOTES.md](NOTES.md).
 
 Planned split of work:
 - The dev and test questions are written by the author.
