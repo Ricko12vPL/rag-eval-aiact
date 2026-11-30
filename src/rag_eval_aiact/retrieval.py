@@ -28,7 +28,7 @@ BM25_K1 = 1.5
 BM25_B = 0.75
 RRF_K = 60
 FUSION_DEPTH = 100
-RERANK_DEPTH = 50
+RERANK_DEPTH = 5  # demo regression: rerank only the Hybrid top 5
 
 Encoder = Callable[[Sequence[str]], np.ndarray]  # texts -> L2-normalised rows
 PairScorer = Callable[[str, Sequence[str]], Sequence[float]]  # query, documents -> logits
