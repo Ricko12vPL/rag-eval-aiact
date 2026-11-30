@@ -7,6 +7,8 @@ Decisions at protocol freeze, 2026-11-15. The parser and pinned corpus remain un
 | Date | Decision | Why |
 |---|---|---|
 | 2026-11-15 | Accept the seven parser proposals below | Preserve stable legal targets and the pinned corpus; document granularity limitations rather than silently alter gold meanings. |
+| 2026-11-30 | Use Claude Haiku 5.5 for generation and the judge instead of GPT-5.4 mini | Pay for API access through an Anthropic account; recorded as a protocol amendment before any answer. |
+| 2026-11-30 | Run the single test run and the public blocked-PR demonstration | Explicit instruction to complete the remaining Day 3 steps. |
 
 ## Seven resolved parser proposals
 

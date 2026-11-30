@@ -131,6 +131,14 @@ Recorded 2026-11-15, after the single dev retrieval run at commit `d78315b` (`ma
 - **Frozen configuration: Hybrid + reranker on legal units**, with the settings of sections 3 and 4. This is the configuration used for generation, the cost pilot, the CI gate baseline and the fixed-chunk comparison on test.
 - This record applies the section 5 rule; it is not a deviation.
 
+## Test run record
+
+Recorded 2026-11-30, after the single test run, on the author's explicit instruction.
+
+- Command: `make test-run CONFIRM=test-run`, started from a clean tree at commit `c83630d` (CI green), which first wrote `results/test/rankings.jsonl` (100 questions x 5 configurations) and then `results/test/generations.jsonl` (500 answers).
+- No restart was needed: all 572 paid attempts in `results/cost_ledger.jsonl` (pilot, dev answers and test) are settled, every test answer has status `end_turn` and served model `claude-haiku-5-5`, call date 2026-11-30. Test generation cost 0.128 USD; project total 0.148 USD.
+- Scoring: `make eval` (no models, no API calls). Nothing in the configuration, prompt or metrics was changed after the test split was opened. The paired comparison of Hybrid + reranker with Dense and the sub-point citation mapping in the README are exploratory analyses added after seeing the results, labelled as such.
+
 ## Deviation log
 
 | Date | Section | Change | Reason |
