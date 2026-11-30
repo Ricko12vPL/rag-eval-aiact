@@ -3,7 +3,7 @@
     python -m rag_eval_aiact.answers generate dev --configs rerank/units --ids dev-001 ... dev-010
     python -m rag_eval_aiact.answers score dev
 
-`generate` pays for API calls and needs OPENAI_API_KEY; `score` only reads
+`generate` pays for API calls and needs ANTHROPIC_API_KEY; `score` only reads
 committed files. Rows go to results/<split>/generations.jsonl, the cost
 ledger to results/cost_ledger.jsonl (one ledger for every paid call).
 """
@@ -24,7 +24,8 @@ from rag_eval_aiact.generate import (
     Ledger,
     Record,
     answer,
-    openai_complete,
+    anthropic_complete,
+    require_key,
     user_message,
 )
 from rag_eval_aiact.parse import Unit, load_units
@@ -125,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ids", nargs="*")
     args = parser.parse_args(argv)
     if args.command == "generate":
-        generate(args.split, args.configs, args.ids, openai_complete, Ledger(LEDGER_PATH))
+        require_key()
+        generate(args.split, args.configs, args.ids, anthropic_complete, Ledger(LEDGER_PATH))
     else:
         sys.stdout.write(json.dumps(score_split(args.split), indent=2) + "\n")
     return 0

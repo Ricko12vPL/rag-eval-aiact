@@ -11,8 +11,9 @@ plus the full 512 output tokens. A request that could take the total above the
 cap is not sent. After a successful call the reservation is replaced by the
 billed usage; a failed call keeps its reservation, because its charge is
 uncertain. Identical requests are answered from earlier results, never paid
-twice. The OpenAI client does no automatic retries, so every attempt is
-visible in the ledger.
+twice. The client does no automatic retries, so every attempt is visible in
+the ledger. If a billed amount ever exceeds its reservation, the bound has
+failed and generation stops.
 """
 
 import hashlib
@@ -20,9 +21,12 @@ import json
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Final
 
-MODEL = "gpt-5.4-mini-2026-03-17"
+MODEL = "claude-haiku-5-5"
+EFFORT: Final = "medium"  # the model's default level, sent explicitly; fixed before any answer
 MAX_OUTPUT_TOKENS = 512
 CONTEXT_ITEMS = 5
 SYSTEM = (
@@ -31,14 +35,21 @@ SYSTEM = (
     "in square brackets. If the context cannot fully answer the question, output exactly NOT_IN_DOCUMENT "
     "and nothing else."
 )
-# Standard-tier prices, checked on https://developers.openai.com/api/docs/models/gpt-5.4-mini
-# on 2026-11-16 (unchanged from the protocol reference).
-USD_PER_INPUT_TOKEN = 0.75 / 1_000_000
-USD_PER_OUTPUT_TOKEN = 4.50 / 1_000_000
+# Prices checked on https://platform.claude.com/docs/en/about-claude/pricing on 2026-11-30.
+# Claude Haiku 5.5 bills a whole request at the higher rates when its prompt exceeds 100,000 tokens.
+LONG_PROMPT_TOKENS = 100_000
+USD_PER_INPUT_TOKEN = 0.10 / 1_000_000
+USD_PER_OUTPUT_TOKEN = 0.50 / 1_000_000
+USD_PER_INPUT_TOKEN_LONG = 0.50 / 1_000_000
+USD_PER_OUTPUT_TOKEN_LONG = 2.50 / 1_000_000
 BUDGET_USD = 20.0
 FRAMING_TOKENS = 64
-# Part of every request key; must match the arguments in openai_complete.
-PARAMETERS = {"reasoning": {"effort": "none"}, "temperature": 0, "max_output_tokens": MAX_OUTPUT_TOKENS}
+# Part of every request key; must match the arguments in anthropic_complete.
+PARAMETERS = {
+    "thinking": {"type": "disabled"},
+    "output_config": {"effort": EFFORT},
+    "max_tokens": MAX_OUTPUT_TOKENS,
+}
 
 
 @dataclass(frozen=True)
@@ -54,6 +65,7 @@ class Completion:
     input_tokens: int
     output_tokens: int
     response_id: str
+    served_model: str = ""  # the model name the API reports, kept because MODEL has no date suffix
 
 
 Complete = Callable[[str, str], Completion]  # (system, user) -> completion
@@ -73,13 +85,19 @@ def request_key(system: str, user: str) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def usd(input_tokens: int, output_tokens: int) -> float:
+    if input_tokens > LONG_PROMPT_TOKENS:
+        return input_tokens * USD_PER_INPUT_TOKEN_LONG + output_tokens * USD_PER_OUTPUT_TOKEN_LONG
+    return input_tokens * USD_PER_INPUT_TOKEN + output_tokens * USD_PER_OUTPUT_TOKEN
+
+
 def worst_case_usd(system: str, user: str) -> float:
     input_bound = len(system.encode()) + len(user.encode()) + FRAMING_TOKENS
-    return input_bound * USD_PER_INPUT_TOKEN + MAX_OUTPUT_TOKENS * USD_PER_OUTPUT_TOKEN
+    return usd(input_bound, MAX_OUTPUT_TOKENS)
 
 
 def billed_usd(completion: Completion) -> float:
-    return completion.input_tokens * USD_PER_INPUT_TOKEN + completion.output_tokens * USD_PER_OUTPUT_TOKEN
+    return usd(completion.input_tokens, completion.output_tokens)
 
 
 class Ledger:
@@ -125,36 +143,49 @@ def answer(user: str, complete: Complete, ledger: Ledger, done: dict[str, dict])
     key = request_key(SYSTEM, user)
     if key in done:
         return done[key]
-    attempt = ledger.reserve(key, worst_case_usd(SYSTEM, user))
+    reserved = worst_case_usd(SYSTEM, user)
+    attempt = ledger.reserve(key, reserved)
     completion = complete(SYSTEM, user)
     cost = billed_usd(completion)
     ledger.settle(attempt, cost)
-    return {"key": key, "model": MODEL, **asdict(completion), "usd": cost}
+    if cost > reserved:
+        raise RuntimeError(
+            f"billed {cost:.6f} USD exceeds the {reserved:.6f} USD reservation; the bound failed"
+        )
+    date = datetime.now(UTC).date().isoformat()
+    return {"key": key, "model": MODEL, **asdict(completion), "usd": cost, "date": date}
 
 
-def openai_complete(system: str, user: str) -> Completion:
-    """One Responses API call with the section 6 parameters. Reads OPENAI_API_KEY from the environment."""
-    from openai import OpenAI  # imported here so scoring and tests never need the client
+def require_key() -> None:
+    """Checked before the first reservation, so a missing key never leaves a reservation behind."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        raise RuntimeError("ANTHROPIC_API_KEY is not set (put it in .env; see the Makefile)")
 
-    if not os.environ.get("OPENAI_API_KEY"):
-        raise RuntimeError("OPENAI_API_KEY is not set")
-    client = OpenAI(max_retries=0, timeout=120)
-    response = client.responses.create(
+
+def anthropic_complete(system: str, user: str) -> Completion:
+    """One Messages API call with the section 6 parameters. Reads ANTHROPIC_API_KEY from the environment."""
+    import anthropic  # imported here so scoring and tests never need the client
+
+    require_key()
+    client = anthropic.Anthropic(max_retries=0, timeout=120)
+    response = client.messages.create(
         model=MODEL,
-        instructions=system,
-        input=user,
-        store=False,
-        reasoning={"effort": "none"},
-        temperature=0,
-        max_output_tokens=MAX_OUTPUT_TOKENS,
+        system=system,
+        messages=[{"role": "user", "content": user}],
+        thinking={"type": "disabled"},
+        output_config={"effort": EFFORT},
+        max_tokens=MAX_OUTPUT_TOKENS,
     )
     usage = response.usage
-    if usage is None:
-        raise RuntimeError(f"response {response.id} has no usage")
+    # No cache_control is sent, so the cache fields should be 0; any cached tokens are still counted.
+    input_tokens = (
+        usage.input_tokens + (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
+    )
     return Completion(
-        text=response.output_text,
-        status=str(response.status),
-        input_tokens=usage.input_tokens,
+        text="".join(block.text for block in response.content if block.type == "text"),
+        status=str(response.stop_reason),  # end_turn, max_tokens or refusal
+        input_tokens=input_tokens,
         output_tokens=usage.output_tokens,
         response_id=response.id,
+        served_model=response.model,
     )

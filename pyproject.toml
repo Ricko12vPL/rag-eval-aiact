@@ -11,7 +11,7 @@ dependencies = [
     # torch 2.2.2 is the last release with macOS x86_64 wheels (the author's 2018 MacBook);
     # it is built against NumPy 1.x.
     "numpy==1.26.4",
-    "openai==3.42.0",  # released 2026-10-31; newer releases were under two weeks old at pin time
+    "anthropic==2.8.0",  # released 2026-11-10; newer releases were under two weeks old at pin time
     "pydantic==2.14.3",
     "torch==2.2.2",
     "transformers==4.51.3",  # last line tested with torch 2.2.2 (5.x needs torch >= 2.6)

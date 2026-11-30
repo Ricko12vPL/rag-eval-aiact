@@ -87,7 +87,7 @@ def test_generate_and_report_end_to_end_with_a_fake_client(tmp_path, monkeypatch
 
     def fake(system, user):
         calls.append(user)
-        return g.Completion("NOT_IN_DOCUMENT", "completed", 1000, 5, f"resp_{len(calls)}")
+        return g.Completion("NOT_IN_DOCUMENT", "end_turn", 1000, 5, f"resp_{len(calls)}")
 
     ledger = g.Ledger(tmp_path / "ledger.jsonl")
     ids = [q.id for q in picked]
