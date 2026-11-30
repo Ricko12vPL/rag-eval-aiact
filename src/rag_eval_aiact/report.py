@@ -12,8 +12,10 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from rag_eval_aiact import answers, rankings
-from rag_eval_aiact.bootstrap import bootstrap_mean, paired_bootstrap
+import numpy as np
+
+from rag_eval_aiact import answers, judge, rankings
+from rag_eval_aiact.bootstrap import bootstrap_mean, paired_bootstrap, wilson
 from rag_eval_aiact.metrics import METRICS
 from rag_eval_aiact.parse import load_units
 from rag_eval_aiact.questions import Question, load_questions
@@ -46,6 +48,43 @@ def retrieval_scores(
             continue
         out[config] = {name: [fn(ranked[q], g) for q, g in gold.items()] for name, fn in METRICS.items()}
     return out
+
+
+def percentiles(values: Sequence[float], digits: int = 0) -> str:
+    """p50 / p95 of a list of per-query values; '-' when there are none."""
+    if not values:
+        return "-"
+    p50, p95 = np.percentile(np.asarray(values, dtype=float), [50, 95])
+    return f"{p50:.{digits}f} / {p95:.{digits}f}"
+
+
+def cost_rows(ranked: Sequence[dict], generated: Sequence[dict]) -> list[str]:
+    """Per-query retrieval time, generation time and generation cost by configuration."""
+    lines = []
+    for config in rankings.CONFIGS:
+        retrieval_ms = [r["ms"] for r in ranked if r["config"] == config]
+        rows = [r for r in generated if r["config"] == config]
+        if not retrieval_ms and not rows:
+            continue
+        generation_ms = [r["ms"] for r in rows if "ms" in r]  # rows from before 2026-11-30 have no time
+        usd = [r["usd"] for r in rows]
+        cells = f"{percentiles(retrieval_ms)} | {percentiles(generation_ms)} | {percentiles(usd, 5)}"
+        lines.append(f"| {' | '.join(LABELS[config])} | {cells} | {sum(usd):.4f} |")
+    return lines
+
+
+def faithfulness_rows(split: str) -> list[str]:
+    """Share of answers the judge labels FAITHFUL, only when it passed validation (section 7)."""
+    if split != "test" or not judge.passed() or not judge.JUDGEMENTS_TEST.exists():
+        return []
+    labelled = rankings.read(judge.JUDGEMENTS_TEST)
+    lines = []
+    for config in rankings.CONFIGS:
+        labels = [r["label"] for r in labelled if r["config"] == config]
+        if labels:
+            share = wilson(labels.count(judge.FAITHFUL), len(labels))
+            lines.append(f"| {' | '.join(LABELS[config])} | {cell(vars(share))} | {len(labels)} |")
+    return lines
 
 
 def tables(split: str) -> str:
@@ -81,6 +120,24 @@ def tables(split: str) -> str:
             result = answers.score(questions, [r for r in generated if r["config"] == config], unit_by_ref)
             cells = " | ".join(cell(result.get(m)) for m in ANSWER_METRICS)
             lines.append(f"| {' | '.join(LABELS[config])} | {cells} |")
+    faithful = faithfulness_rows(split)
+    if faithful:
+        lines += [
+            "",
+            "| Retrieval | Chunking | faithful answers (judge) | answers |",
+            "|---|---|---|---|",
+            *faithful,
+        ]
+    costs = cost_rows(rankings.read(rankings.path_for(split)), generated)
+    if costs:
+        lines += [
+            "",
+            "Per query, p50 / p95: retrieval ms (2018 MacBook Pro CPU), generation ms, generation USD.",
+            "",
+            "| Retrieval | Chunking | retrieval ms | generation ms | generation USD | total USD |",
+            "|---|---|---|---|---|---|",
+            *costs,
+        ]
     return "\n".join(lines) + "\n"
 
 

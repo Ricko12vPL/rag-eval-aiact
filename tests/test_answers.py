@@ -72,7 +72,13 @@ def test_generate_and_report_end_to_end_with_a_fake_client(tmp_path, monkeypatch
         [next(q for q in dev if q.answerable), next(q for q in dev if not q.answerable)], key=lambda q: q.id
     )
     ranking_rows = [
-        {"config": "rerank/units", "question": q.id, "units": list(q.gold_units) or ["art-4"], "chunks": None}
+        {
+            "config": "rerank/units",
+            "question": q.id,
+            "units": list(q.gold_units) or ["art-4"],
+            "chunks": None,
+            "ms": 1.0,
+        }
         for q in picked
     ]
     ranked_path = tmp_path / "rankings.jsonl"

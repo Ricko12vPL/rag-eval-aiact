@@ -30,3 +30,17 @@ def test_retrieval_scores_skip_configs_missing_a_question_and_ignore_unanswerabl
 def test_cell_formats_interval_or_dash():
     assert report.cell({"estimate": 0.5, "low": 0.25, "high": 0.75}) == "0.500 [0.250, 0.750]"
     assert report.cell(None) == "-"
+
+
+def test_cost_rows_give_percentiles_and_tolerate_rows_without_time():
+    ranked = [{"config": "rerank/units", "ms": float(ms)} for ms in (100, 200, 300)]
+    generated = [
+        {"config": "rerank/units", "usd": 0.001},  # pilot row, recorded before generation time existed
+        {"config": "rerank/units", "usd": 0.003, "ms": 900.0},
+    ]
+    (line,) = report.cost_rows(ranked, generated)
+    assert line == "| Hybrid + reranker | legal units | 200 / 290 | 900 / 900 | 0.00200 / 0.00290 | 0.0040 |"
+
+
+def test_percentiles_dash_without_values():
+    assert report.percentiles([]) == "-"

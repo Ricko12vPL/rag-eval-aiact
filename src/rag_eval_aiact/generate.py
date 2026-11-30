@@ -19,6 +19,7 @@ failed and generation stops.
 import hashlib
 import json
 import os
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -138,14 +139,21 @@ class Ledger:
             handle.write(json.dumps(entry) + "\n")
 
 
-def answer(user: str, complete: Complete, ledger: Ledger, done: dict[str, dict]) -> dict:
-    """The stored result for this request, or a new paid call recorded in the ledger."""
-    key = request_key(SYSTEM, user)
+def answer(
+    user: str, complete: Complete, ledger: Ledger, done: dict[str, dict], system: str = SYSTEM
+) -> dict:
+    """The stored result for this request, or a new paid call recorded in the ledger.
+
+    `system` is the generation prompt by default; the judge passes its own.
+    """
+    key = request_key(system, user)
     if key in done:
         return done[key]
-    reserved = worst_case_usd(SYSTEM, user)
+    reserved = worst_case_usd(system, user)
     attempt = ledger.reserve(key, reserved)
-    completion = complete(SYSTEM, user)
+    start = time.perf_counter()
+    completion = complete(system, user)
+    ms = round((time.perf_counter() - start) * 1000, 1)
     cost = billed_usd(completion)
     ledger.settle(attempt, cost)
     if cost > reserved:
@@ -153,7 +161,7 @@ def answer(user: str, complete: Complete, ledger: Ledger, done: dict[str, dict])
             f"billed {cost:.6f} USD exceeds the {reserved:.6f} USD reservation; the bound failed"
         )
     date = datetime.now(UTC).date().isoformat()
-    return {"key": key, "model": MODEL, **asdict(completion), "usd": cost, "date": date}
+    return {"key": key, "model": MODEL, **asdict(completion), "usd": cost, "ms": ms, "date": date}
 
 
 def require_key() -> None:

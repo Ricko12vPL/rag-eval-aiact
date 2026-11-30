@@ -1,4 +1,4 @@
-.PHONY: setup data test lint questions stats split-check hash-test sanity eval-dev gate pilot test-run eval
+.PHONY: setup data test lint questions stats split-check hash-test sanity eval-dev gate pilot judge-pool judge-validate judge-test test-run eval
 
 PILOT_IDS := dev-001 dev-002 dev-003 dev-004 dev-005 dev-006 dev-007 dev-008 dev-009 dev-010
 # config.SELECTED_VARIANT on legal units (PROTOCOL.md, Dev selection record)
@@ -45,6 +45,19 @@ gate:  ## CI gate: frozen configuration on dev against the committed baseline (s
 pilot:  ## PAID: cost pilot on dev-001..dev-010 with the selected configuration (section 11)
 	uv run python -m rag_eval_aiact.rankings dev --configs $(SELECTED) --ids $(PILOT_IDS)
 	$(PAID) python -m rag_eval_aiact.answers generate dev --configs $(SELECTED) --ids $(PILOT_IDS)
+
+JUDGE_POOL_IDS := dev-003 dev-004 dev-005 dev-006 dev-007 dev-009 dev-010 dev-011 dev-013 dev-014 dev-015 dev-017 dev-019 dev-020 dev-021
+
+judge-pool:  ## PAID (about 0.02 USD): dev answers for the four unit variants, then the blinded 60-item pool (section 7)
+	uv run python -m rag_eval_aiact.rankings dev --configs bm25/units dense/units hybrid/units rerank/units --ids $(JUDGE_POOL_IDS)
+	$(PAID) python -m rag_eval_aiact.answers generate dev --configs bm25/units dense/units hybrid/units rerank/units --ids $(JUDGE_POOL_IDS)
+	uv run python -m rag_eval_aiact.judge pool
+
+judge-validate:  ## PAID: judge the pool and compare with the author's labels in results/dev/judge/human_labels.csv
+	$(PAID) python -m rag_eval_aiact.judge validate
+
+judge-test:  ## PAID: judge the test answers; refuses unless judge-validate passed
+	RAG_EVAL_UNSEAL_TEST=1 $(PAID) python -m rag_eval_aiact.judge test
 
 test-run:  ## PAID, ONCE: unseal test, rank and answer with all five configurations (section 9)
 	@test "$(CONFIRM)" = "test-run" || (echo "the test split runs once; use: make test-run CONFIRM=test-run" && exit 1)
