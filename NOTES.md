@@ -60,4 +60,6 @@ Only identifiers are listed here; question texts remain in their split files. Re
 
 Claude Code, which drafts the retrieval and evaluation code, read the earlier dev file in full during the question-quality review (local commit `642d1c4`). After re-allocation, 22 of those questions are in the current test split (21 verbatim). Claude Code has not read the current test file; it has seen only aggregate statistics (`make stats`) and match flags (`make split-check`). The risk is limited because every retrieval and generation setting is fixed in PROTOCOL.md before any metric, but the exposure is disclosed with the results.
 
+On 2026-11-30, after the single test run had finished and its outputs were written, Claude Code read individual test questions and answers to write the README error analysis. No setting, prompt or metric was changed afterwards.
+
 The split allocation was verified on 2026-11-15: `make split-check` reproduces the membership and ID order of both files from the seed-0 procedure.

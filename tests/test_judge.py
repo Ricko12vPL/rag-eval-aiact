@@ -86,3 +86,22 @@ def test_human_labels_must_be_complete(tmp_path):
         judge.read_human_labels(path)
     path.write_text("item,label\nitem-01,faithful\nitem-02,UNFAITHFUL\n", encoding="utf-8")
     assert judge.read_human_labels(path) == {"item-01": F, "item-02": U}
+
+
+def test_resumed_run_keeps_each_items_own_identity_for_a_reused_judgement(tmp_path):
+    calls = []
+
+    def fake(system, user):
+        calls.append(user)
+        return g.Completion("UNFAITHFUL", "end_turn", 50, 2, "msg_1")
+
+    context = [{"reference": "Art. 4", "text": "four"}]
+    first = {"item": "item-01", "question": "Q?", "context": context, "answer": "A."}
+    second = {"item": "item-02", "question": "Q?", "context": context, "answer": "A."}
+    out = tmp_path / "labels.jsonl"
+    ledger = g.Ledger(tmp_path / "ledger.jsonl")
+    judge.judge_items([first], fake, ledger, out)  # interrupted after the first item
+    rows = judge.judge_items([first, second], fake, ledger, out)
+    assert len(calls) == 1
+    assert [r["item"] for r in rows] == ["item-01", "item-02"]
+    assert [r["item"] for r in judge.rankings.read(out)] == ["item-01", "item-02"]

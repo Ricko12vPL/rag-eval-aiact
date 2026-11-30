@@ -45,9 +45,9 @@ Per query, p50 / p95: retrieval ms (2018 MacBook Pro CPU), generation ms, genera
 ```
 
 How to read it:
-- **Retrieval.** Dense, Hybrid and Hybrid + reranker all beat BM25 (paired intervals exclude 0). The reranker's lead over dense retrieval alone is small and not separated: +0.018 recall@5, paired 95% CI [-0.036, 0.071]. This comparison was not pre-registered and is reported as exploratory. Fusing BM25 into the dense list without a reranker made recall worse, not better (0.776 against 0.851).
+- **Retrieval.** Dense, Hybrid and Hybrid + reranker all beat BM25 (paired intervals exclude 0). The reranker's lead over dense retrieval alone is small and not separated: +0.018 recall@5, paired 95% CI [-0.036, 0.071]. This comparison was not pre-registered and is reported as exploratory. Fusing BM25 into the dense list without a reranker made recall worse, not better: 0.776 against 0.851, paired difference -0.076 [-0.153, -0.007] (also exploratory).
 - **Chunking.** On the selected variant, legal units beat fixed 256-token windows by 0.102 recall@5 (paired CI [0.027, 0.184]), and the gap in MRR@10 is larger (0.732 against 0.461).
-- **Answers.** Better retrieval mostly showed up as fewer false abstentions and higher citation recall. Citation precision stayed below 0.51 everywhere, mainly because the model adds supporting recitals and neighbouring paragraphs that are not in the minimal gold set.
+- **Answers.** Better retrieval mostly showed up as fewer false abstentions and higher citation recall. Citation precision stayed below 0.51 everywhere, because the model adds supporting units that are not in the minimal gold set; recitals are about half to two thirds of these extra citations (68 of 115 for the selected configuration).
 - **Cost.** The whole test run (500 answers) cost 0.128 USD, and all paid calls in the project, pilot and dev answers included, 0.148 USD of the 20 USD cap. Every answer finished normally (`end_turn`); no call was retried.
 
 ### What goes wrong
@@ -86,7 +86,7 @@ make eval    # rebuild the tables above from the committed test traces (no model
 - **This is not legal advice.** Answers can be wrong or incomplete, and the corpus is the text as published on 12 July 2024, without later amendments or guidance.
 - **Small test set, wide intervals.** 75 answerable and 25 unanswerable test questions give confidence intervals that are 10-25 pp wide; most differences between configurations are not statistically separated.
 - **One author, no independent legal review.** The author wrote the questions, gold units and reference answers. Gold sets are minimal, so a correct answer that also cites a supporting recital is penalised in citation precision.
-- **Test exposure.** Claude Code, which drafted the code, read an earlier dev file during question review; 22 of those questions are now in the test split (details in [NOTES.md](NOTES.md)). Every setting was fixed before the test run, which limits but does not remove this risk.
+- **Test exposure.** Claude Code, which drafted the code, read an earlier dev file during question review; 22 of those questions are now in the test split (details in [NOTES.md](NOTES.md)). Every setting was fixed before the test run, which limits but does not remove this risk. After the single run, Claude Code also read test questions and answers to write the error analysis below the results; nothing was changed afterwards.
 - **One sample per answer.** The API version used rejects `temperature`, so each answer is a single sample at default sampling; re-running generation can give different answers. The traces store the model name the API reported and the call date.
 - **Chunking comparison on one variant only**, by design; the fixed-chunk row also measures the mapping from chunks back to units.
 - **Latency** was measured on a 2018 MacBook Pro CPU while other work ran on the same machine; the first query of each run includes index construction. Treat the numbers as rough.

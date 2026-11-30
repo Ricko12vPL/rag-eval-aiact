@@ -212,7 +212,8 @@ def judge_items(items: Sequence[dict], complete: Complete, ledger: Ledger, out: 
         result = answer(message, complete, ledger, done, JUDGE_SYSTEM)
         done[result["key"]] = result
         identity = {k: item[k] for k in ("item", "config", "question_id") if k in item}
-        row = identity | result | {"label": parse_label(result["text"])}
+        # identity last: a reused result loaded from the file carries the identity of the item it was made for
+        row = result | {"label": parse_label(result["text"])} | identity
         out.parent.mkdir(parents=True, exist_ok=True)
         with out.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row) + "\n")
