@@ -94,7 +94,7 @@ make eval    # rebuild the tables above from the committed test traces (no model
 
 ## Use of AI in this project
 
-Claude Code (Anthropic) wrote the code in this repository (source pinning, parser, question validator and statistics, split check, retrieval variants, chunking, metrics, bootstrap, the evaluation loops, generation with the cost ledger, answer metrics, the judge, the CI gate and the report), the first draft of [PROTOCOL.md](PROTOCOL.md), the format examples in `data/questions/examples.jsonl` and drafts of this README. The author's line-by-line review of the metric and evaluation code is still pending.
+Claude Code (Anthropic) wrote the code in this repository (source pinning, parser, question validator and statistics, split check, retrieval variants, chunking, metrics, bootstrap, the evaluation loops, generation with the cost ledger, answer metrics, the judge, the CI gate and the report), the first draft of [PROTOCOL.md](PROTOCOL.md), the format examples in `data/questions/examples.jsonl` and drafts of this README. On 2026-11-30 the author reviewed the metric and evaluation code line by line with Claude Code (`metrics.py`, `answer_metrics.py`, `bootstrap.py`, `gate.py`, `judge.py`, `evaluate.py`, `answers.py`); two input checks found in that review (unknown question IDs in generation, incomplete test traces in scoring) were added afterwards and do not change any reported number.
 
 The author wrote the dev and test questions and decided and froze the protocol. The author also chose the model change recorded in the deviation log, and authorised the single test run. Claude Code read an earlier dev file during question review, and 22 of those questions later moved into the test split; details are in [NOTES.md](NOTES.md).
 

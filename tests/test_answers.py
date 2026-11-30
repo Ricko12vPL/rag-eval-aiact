@@ -128,3 +128,23 @@ def test_rank_split_appends_and_resumes_with_bm25(tmp_path, monkeypatch):
         rankings.rank_split("dev", ["dense/fixed"])
     with pytest.raises(ValueError, match="unknown question IDs"):
         rankings.rank_split("dev", ["bm25/units"], ["dev-999"])
+
+
+def test_generate_rejects_unknown_ids_before_any_call(tmp_path):
+    from rag_eval_aiact import generate as g
+
+    def never(system, user):
+        raise AssertionError("no call expected")
+
+    with pytest.raises(ValueError, match="unknown question IDs"):
+        answers.generate("dev", ["rerank/units"], ["dev-001 dev-002"], never, g.Ledger(tmp_path / "l.jsonl"))
+
+
+def test_require_complete_names_the_first_missing_question():
+    questions = [_q("test-001", ("art-4",)), _q("test-002", ())]
+    complete = [{"config": "bm25/units", "question": q} for q in ("test-001", "test-002")]
+    answers.require_complete(questions, complete, "answers")
+    with pytest.raises(ValueError, match="dense/units miss 1 questions, e.g. test-002"):
+        answers.require_complete(
+            questions, [*complete, {"config": "dense/units", "question": "test-001"}], "answers"
+        )

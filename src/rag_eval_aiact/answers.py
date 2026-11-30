@@ -65,6 +65,9 @@ def generate(
 ) -> Path:
     out = out or path_for(split)
     questions = {q.id: q for q in load_questions(split)}
+    unknown = sorted(set(ids or ()) - set(questions))
+    if unknown:
+        raise ValueError(f"unknown question IDs: {unknown}")
     ranked = {(r["config"], r["question"]): r for r in rankings.read(rankings.path_for(split))}
     wanted = [(c, q) for c in configs for q in questions if not ids or q in ids]
     missing = [pair for pair in wanted if pair not in ranked]
@@ -86,6 +89,16 @@ def generate(
             handle.write(json.dumps(row) + "\n")
         sys.stderr.write(f"{config} {qid} {result['usd']:.4f} USD, total {ledger.committed():.4f}\n")
     return out
+
+
+def require_complete(questions: Sequence[Question], rows: Sequence[dict], what: str) -> None:
+    """Every configuration in `rows` covers every question. The test tables need this:
+    `score` and `report.retrieval_scores` otherwise work on whatever subset exists, as on dev."""
+    expected = {q.id for q in questions}
+    for config in sorted({r["config"] for r in rows}):
+        missing = sorted(expected - {r["question"] for r in rows if r["config"] == config})
+        if missing:
+            raise ValueError(f"{what} for {config} miss {len(missing)} questions, e.g. {missing[0]}")
 
 
 def score(questions: Sequence[Question], rows: Sequence[dict], unit_by_ref: dict[str, str]) -> dict:
@@ -113,6 +126,8 @@ def score(questions: Sequence[Question], rows: Sequence[dict], unit_by_ref: dict
 def score_split(split: str) -> dict:
     questions = load_questions(split)
     rows = rankings.read(path_for(split))
+    if split == "test":
+        require_complete(questions, rows, "answers")
     unit_by_ref = {u.ref: u.id for u in load_units()}
     configs = [c for c in rankings.CONFIGS if any(r["config"] == c for r in rows)]
     return {c: score(questions, [r for r in rows if r["config"] == c], unit_by_ref) for c in configs}

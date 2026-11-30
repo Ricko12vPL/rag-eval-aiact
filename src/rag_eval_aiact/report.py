@@ -89,9 +89,13 @@ def faithfulness_rows(split: str) -> list[str]:
 
 def tables(split: str) -> str:
     questions = load_questions(split)
-    scores = retrieval_scores(questions, rankings.read(rankings.path_for(split)))
-    unit_by_ref = {u.ref: u.id for u in load_units()}
+    ranked = rankings.read(rankings.path_for(split))
     generated = rankings.read(answers.path_for(split))
+    if split == "test":  # the single run covers every question; a gap must not shrink a denominator silently
+        answers.require_complete(questions, ranked, "rankings")
+        answers.require_complete(questions, generated, "answers")
+    scores = retrieval_scores(questions, ranked)
+    unit_by_ref = {u.ref: u.id for u in load_units()}
     lines = [
         f"{split} split: {sum(q.answerable for q in questions)} answerable and "
         f"{sum(not q.answerable for q in questions)} unanswerable questions; 95% intervals.",
@@ -128,7 +132,7 @@ def tables(split: str) -> str:
             "|---|---|---|---|",
             *faithful,
         ]
-    costs = cost_rows(rankings.read(rankings.path_for(split)), generated)
+    costs = cost_rows(ranked, generated)
     if costs:
         lines += [
             "",
