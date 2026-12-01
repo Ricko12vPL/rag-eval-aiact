@@ -136,7 +136,7 @@ def tables(split: str) -> str:
     if costs:
         lines += [
             "",
-            "Per query, p50 / p95: retrieval ms (2018 MacBook Pro CPU), generation ms, generation USD.",
+            "Per query, p50 / p95: retrieval ms (Apple M5 Max CPU), generation ms, generation USD.",
             "",
             "| Retrieval | Chunking | retrieval ms | generation ms | generation USD | total USD |",
             "|---|---|---|---|---|---|",

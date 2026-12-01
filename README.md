@@ -33,7 +33,7 @@ Paired recall@5 differences (95% CI):
 | Hybrid + reranker | legal units | 0.452 [0.390, 0.517] | 0.809 [0.727, 0.887] | 0.920 [0.750, 0.978] | 0.000 [0.000, 0.049] |
 | Hybrid + reranker | fixed 256/32 | 0.396 [0.336, 0.457] | 0.771 [0.680, 0.858] | 1.000 [0.867, 1.000] | 0.067 [0.029, 0.147] |
 
-Per query, p50 / p95: retrieval ms (2018 MacBook Pro CPU), generation ms, generation USD.
+Per query, p50 / p95: retrieval ms (Apple M5 Max CPU), generation ms, generation USD.
 
 | Retrieval | Chunking | retrieval ms | generation ms | generation USD | total USD |
 |---|---|---|---|---|---|
@@ -89,7 +89,7 @@ make eval    # rebuild the tables above from the committed test traces (no model
 - **Test exposure.** Claude Code, which drafted the code, read an earlier dev file during question review; 22 of those questions are now in the test split (details in [NOTES.md](NOTES.md)). Every setting was fixed before the test run, which limits but does not remove this risk. After the single run, Claude Code also read test questions and answers to write the error analysis below the results; nothing was changed afterwards.
 - **One sample per answer.** The API version used rejects `temperature`, so each answer is a single sample at default sampling; re-running generation can give different answers. The traces store the model name the API reported and the call date.
 - **Chunking comparison on one variant only**, by design; the fixed-chunk row also measures the mapping from chunks back to units.
-- **Latency** was measured on a 2018 MacBook Pro CPU while other work ran on the same machine; the first query of each run includes index construction. Treat the numbers as rough.
+- **Latency** was measured on the CPU of an Apple M5 Max MacBook Pro (the models ran on CPU, not the GPU) while other work ran on the same machine; an earlier version of this README named a 2018 MacBook Pro by mistake (corrected 2026-12-01); the first query of each run includes index construction. Treat the numbers as rough.
 - **The gate threshold** was changed from the planned 2 pp to one question-equivalent before any result (deviation log in [PROTOCOL.md](PROTOCOL.md)).
 
 ## Use of AI in this project

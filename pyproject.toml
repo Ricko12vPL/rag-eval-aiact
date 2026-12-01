@@ -8,8 +8,9 @@ requires-python = "==3.12.*"
 dependencies = [
     "bm25s==0.3.16",
     "lxml==6.1.3",
-    # torch 2.2.2 is the last release with macOS x86_64 wheels (the author's 2018 MacBook);
-    # it is built against NumPy 1.x.
+    # torch 2.2.2 was pinned on the mistaken belief that the build machine was a 2018 Intel MacBook
+    # (it is an Apple M5 Max); the pin is kept because every recorded result was produced with it.
+    # torch 2.2.2 is built against NumPy 1.x.
     "numpy==1.26.4",
     "anthropic==2.8.0",  # released 2026-11-10; newer releases were under two weeks old at pin time
     "pydantic==2.14.3",
